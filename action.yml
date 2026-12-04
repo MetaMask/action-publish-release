@@ -6,6 +6,16 @@ inputs:
     description: '(Deprecated) This option is no longer used, and will be removed in a future release'
     required: false
     default: 'latest'
+  release-packages:
+    description: >-
+      JSON string of the packages included in the release, used instead of
+      detecting them from the repository. Only used with the `independent`
+      versioning strategy. Packages are keyed by name, and `path` is relative to
+      the repository root, e.g.
+      `{"packages":{"@metamask/foo":{"name":"@metamask/foo","path":"packages/foo","version":"1.0.0"}}}`.
+      This is the `packages` output of the `action-npm-publish` workflow.
+    required: false
+    default: ''
 
 outputs:
   release-version:
@@ -29,8 +39,34 @@ runs:
       id: get-repository-url
       shell: bash
       run: echo "REPOSITORY_URL=$(jq --raw-output '.repository.url' package.json)" >> "$GITHUB_OUTPUT"
+    - name: Warn if "release-packages" is ignored
+      if: inputs.release-packages != '' && steps.get-version-strategy.outputs.RELEASE_STRATEGY != 'independent'
+      shell: bash
+      run: echo "::warning::The \"release-packages\" input is only used with the \"independent\" versioning strategy, but the versioning strategy is \"$RELEASE_STRATEGY\". The input will be ignored."
+      env:
+        RELEASE_STRATEGY: ${{ steps.get-version-strategy.outputs.RELEASE_STRATEGY }}
+    - name: Validate "release-packages" input
+      if: inputs.release-packages != ''
+      shell: bash
+      run: |
+        echo "$RELEASE_PACKAGES" | jq --exit-status '
+          (.packages | type == "object") and
+          all(.packages[];
+            type == "object" and
+            ([.name, .path, .version] | all(type == "string")) and
+            (.name | test("^[^\\s]+$") and (startswith("-") | not)) and
+            (.version | test("^[^\\s]+$")) and
+            (.path | (startswith("/") | not) and (contains("..") | not))
+          )
+        ' > /dev/null || {
+          echo "::error::The \"release-packages\" input is not valid. It must be JSON with a \"packages\" object, where each package has a string name, path, and version. Names and versions must not contain whitespace, names must not start with \"-\", and paths must be relative without \"..\"."
+          exit 1
+        }
+      env:
+        RELEASE_PACKAGES: ${{ inputs.release-packages }}
     - name: Get workspaces
-      if: steps.get-version-strategy.outputs.RELEASE_STRATEGY == 'independent'
+      id: get-workspaces
+      if: steps.get-version-strategy.outputs.RELEASE_STRATEGY == 'independent' && inputs.release-packages == ''
       shell: bash
       # This intentionally does not call Yarn, since that would run
       # repository-controlled code (e.g., Yarn plugins) in a job that has
@@ -40,7 +76,7 @@ runs:
         WORKSPACES_FILE: ${{ runner.temp }}/workspaces.json
     - name: Get release packages
       id: get-release-packages
-      if: steps.get-version-strategy.outputs.RELEASE_STRATEGY == 'independent'
+      if: steps.get-version-strategy.outputs.RELEASE_STRATEGY == 'independent' && inputs.release-packages == ''
       shell: bash
       run: ${{ github.action_path }}/scripts/get-release-packages.sh
       env:
@@ -55,7 +91,7 @@ runs:
         RELEASE_STRATEGY: ${{ steps.get-version-strategy.outputs.RELEASE_STRATEGY }}
         RELEASE_VERSION: ${{ steps.get-release-version.outputs.RELEASE_VERSION }}
         REPOSITORY_URL: ${{ steps.get-repository-url.outputs.REPOSITORY_URL }}
-        RELEASE_PACKAGES: ${{ steps.get-release-packages.outputs.RELEASE_PACKAGES }}
+        RELEASE_PACKAGES: ${{ inputs.release-packages || steps.get-release-packages.outputs.RELEASE_PACKAGES }}
     - name: Create GitHub release
       shell: bash
       run: |
@@ -65,4 +101,4 @@ runs:
         RELEASE_COMMIT_ID: ${{ github.sha }}
         RELEASE_STRATEGY: ${{ steps.get-version-strategy.outputs.RELEASE_STRATEGY }}
         RELEASE_VERSION: ${{ steps.get-release-version.outputs.RELEASE_VERSION }}
-        RELEASE_PACKAGES: ${{ steps.get-release-packages.outputs.RELEASE_PACKAGES }}
+        RELEASE_PACKAGES: ${{ inputs.release-packages || steps.get-release-packages.outputs.RELEASE_PACKAGES }}

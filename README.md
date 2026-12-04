@@ -24,11 +24,49 @@ Add the following to a job's list of steps:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+### Passing the packages from `action-npm-publish`
+
+The reusable workflow in [`action-npm-publish`](https://github.com/MetaMask/action-npm-publish) has a `packages` output with the packages that it published, in the shape expected by `release-packages`. Carry it from the job that calls the workflow to the job that runs this action:
+
+```yaml
+jobs:
+  publish-npm:
+    uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8
+    # ...
+
+  publish-github:
+    needs: publish-npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: MetaMask/action-publish-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          release-packages: ${{ needs.publish-npm.outputs.packages }}
+```
+
 ## API
 
 ### Inputs
 
 - **`npm-tag`**. The NPM tag to use when checking for the latest published version of a package. Defaults to `latest`.
+
+- **`release-packages`**. Optional. JSON string of the packages included in the release. When set, the action uses it instead of detecting the packages from the repository's workspaces and Git tags. It is only used with the `independent` versioning strategy. The value has the following shape, where packages are keyed by name and `path` is relative to the repository root:
+
+  ```json
+  {
+    "packages": {
+      "@metamask/snaps-cli": {
+        "name": "@metamask/snaps-cli",
+        "path": "packages/cli",
+        "version": "0.19.2"
+      }
+    }
+  }
+  ```
+
+  The input is validated before use: each package needs a `name`, `path`, and `version` string, `name` and `version` must not contain whitespace, `name` must not start with `-`, and `path` must be relative and must not contain `..`.
 
 ### Outputs
 
