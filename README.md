@@ -66,7 +66,7 @@ jobs:
   }
   ```
 
-  The input is validated before use: each package needs a `name`, `path`, and `version` string, `name` and `version` must not contain whitespace or control characters, and `path` must be relative and must not contain `..`.
+  The input is validated before use: each package needs a `name`, `path`, and `version` string, `name` and `version` must not contain whitespace, `name` must not start with `-`, and `path` must be relative and must not contain `..`.
 
 ### Outputs
 

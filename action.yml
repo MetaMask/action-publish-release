@@ -48,12 +48,12 @@ runs:
           all(.packages[];
             type == "object" and
             ([.name, .path, .version] | all(type == "string")) and
-            (.name | test("^[^\\s\\x00-\\x1f\\x7f]+$") and (startswith("-") | not)) and
-            (.version | test("^[^\\s\\x00-\\x1f\\x7f]+$")) and
+            (.name | test("^[^\\s]+$") and (startswith("-") | not)) and
+            (.version | test("^[^\\s]+$")) and
             (.path | (startswith("/") | not) and (contains("..") | not))
           )
         ' > /dev/null || {
-          echo "::error::The release-packages input is not valid. It must be JSON with a \"packages\" object, where each package has a string name, path, and version. Names and versions must not contain whitespace or control characters, names must not start with \"-\", and paths must be relative without \"..\"."
+          echo "::error::The release-packages input is not valid. It must be JSON with a \"packages\" object, where each package has a string name, path, and version. Names and versions must not contain whitespace, names must not start with \"-\", and paths must be relative without \"..\"."
           exit 1
         }
       env:
