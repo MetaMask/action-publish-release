@@ -31,14 +31,14 @@ The reusable workflow in [`action-npm-publish`](https://github.com/MetaMask/acti
 ```yaml
 jobs:
   publish-npm:
-    uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v6
+    uses: MetaMask/action-npm-publish/.github/workflows/publish.yml@v8
     # ...
 
-  publish-release:
+  publish-github:
     needs: publish-npm
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: MetaMask/action-publish-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
