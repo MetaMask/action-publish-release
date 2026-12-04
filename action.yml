@@ -39,6 +39,12 @@ runs:
       id: get-repository-url
       shell: bash
       run: echo "REPOSITORY_URL=$(jq --raw-output '.repository.url' package.json)" >> "$GITHUB_OUTPUT"
+    - name: Warn if "release-packages" is ignored
+      if: inputs.release-packages != '' && steps.get-version-strategy.outputs.RELEASE_STRATEGY != 'independent'
+      shell: bash
+      run: echo "::warning::The \"release-packages\" input is only used with the \"independent\" versioning strategy, but the versioning strategy is \"$RELEASE_STRATEGY\". The input will be ignored."
+      env:
+        RELEASE_STRATEGY: ${{ steps.get-version-strategy.outputs.RELEASE_STRATEGY }}
     - name: Validate "release-packages" input
       if: inputs.release-packages != ''
       shell: bash
@@ -53,7 +59,7 @@ runs:
             (.path | (startswith("/") | not) and (contains("..") | not))
           )
         ' > /dev/null || {
-          echo "::error::The release-packages input is not valid. It must be JSON with a \"packages\" object, where each package has a string name, path, and version. Names and versions must not contain whitespace, names must not start with \"-\", and paths must be relative without \"..\"."
+          echo "::error::The \"release-packages\" input is not valid. It must be JSON with a \"packages\" object, where each package has a string name, path, and version. Names and versions must not contain whitespace, names must not start with \"-\", and paths must be relative without \"..\"."
           exit 1
         }
       env:
