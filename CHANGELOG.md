@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- Add optional `release-packages` input to pass the packages in the release, instead of detecting them from the repository ([#165](https://github.com/MetaMask/action-publish-release/pull/165))
+
 ### Changed
 - Add names to all action steps ([#167](https://github.com/MetaMask/action-publish-release/pull/167))
 
